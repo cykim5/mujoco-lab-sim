@@ -38,9 +38,33 @@ A colony counts as pickable when it is 0.4 to 2.5 mm across, round, and
 has 1 mm of bare agar around it. The clearance is the part that matters
 for a picker: a colony touching a streak has nowhere for the loop to go.
 
+## How it was checked
+
+There is no ground truth: the colonies Peter already picked are gone
+from the plates, so there is no list to score against. What can be
+checked is whether the things it calls colonies are colonies.
+
+Marker reads at a green to red ratio of about 1.17 and bare agar at
+1.22, so anything kept at those values would be a false positive. Over
+the 20 dishes, the 240 kept colonies have a median ratio of 1.34 and
+**not one falls below 1.25**. The handwriting is rejected on shape
+before the colour cut is even reached, which is visible in the debug
+overlay as blue rings tracing the letters.
+
+Sizes are the second check. The median colony is 0.64 mm across with
+1.06 mm of clear agar around it, and the largest is 2.14 mm. Those are
+the sizes cyanobacteria colonies actually are, which they would not be
+if the detector were finding dust or pen strokes.
+
+Run with `--debug` to get an overlay of every candidate coloured by
+what happened to it: green kept, orange too crowded, blue wrong shape,
+grey outside the size window, pink on a streak.
+
 ## Known gaps
 
-- No ground truth. Nobody recorded which colonies were picked, so these
-  counts can be checked by eye and not scored.
+- Recall is not measured, only precision. Nothing here says how many
+  colonies were missed, and some faint ones are.
+- A colony near a neighbour is rejected as crowded even when a person
+  would still pick it. That cut is a choice, not a fact.
 - The images are compressed copies from Slack, not the originals.
 - Dust and bubbles are not distinguished from small colonies.

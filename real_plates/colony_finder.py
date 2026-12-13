@@ -167,7 +167,7 @@ def streak_zone(mask, mm_per_px):
     return binary_dilation(zone, disk(max(1, int(round(CLEARANCE_MM / mm_per_px)))))
 
 
-def find_colonies(mask, confluent, inside, mm_per_px):
+def find_colonies(mask, confluent, inside, mm_per_px, ratio=None):
     """Pickable colonies: small, round, alone, and off the streak.
 
     Being small and round is not enough, because a piece of a streak is
@@ -181,6 +181,10 @@ def find_colonies(mask, confluent, inside, mm_per_px):
     labelled = label(mask)
     found = []
     rejected = {"size": 0, "shape": 0, "crowded": 0, "on_streak": 0}
+    # Every candidate and its fate, so the cuts can be looked at rather
+    # than trusted. Tuning thresholds without seeing what they discard
+    # is how the earlier versions went wrong.
+    considered = []
     clearance_px = CLEARANCE_MM / mm_per_px
 
     # Distance from every pixel to the nearest growth, used to ask
@@ -190,8 +194,10 @@ def find_colonies(mask, confluent, inside, mm_per_px):
     for region in regionprops(labelled):
         area_mm2 = region.area * mm_per_px ** 2
         diameter_mm = 2.0 * np.sqrt(area_mm2 / np.pi)
+        y_c, x_c = region.centroid
         if diameter_mm < MIN_COLONY_MM or diameter_mm > MAX_COLONY_MM:
             rejected["size"] = rejected["size"] + 1
+            considered.append((y_c, x_c, diameter_mm, "size"))
             continue
         # Roundness from the perimeter. A streak fragment of the same
         # area has a far longer edge.
@@ -200,11 +206,13 @@ def find_colonies(mask, confluent, inside, mm_per_px):
         roundness = 4.0 * np.pi * region.area / (region.perimeter ** 2)
         if roundness < MIN_ROUNDNESS:
             rejected["shape"] = rejected["shape"] + 1
+            considered.append((y_c, x_c, diameter_mm, "shape"))
             continue
 
         y0, x0 = region.centroid
         if off_streak[int(round(y0)), int(round(x0))] == False:
             rejected["on_streak"] = rejected["on_streak"] + 1
+            considered.append((y0, x0, diameter_mm, "on_streak"))
             continue
 
         # Clearance: grow a ring around the colony and ask whether any
@@ -220,11 +228,17 @@ def find_colonies(mask, confluent, inside, mm_per_px):
             gap_mm = (d.min() - np.sqrt(region.area / np.pi)) * mm_per_px
             if gap_mm < CLEARANCE_MM:
                 rejected["crowded"] = rejected["crowded"] + 1
+                considered.append((y0, x0, diameter_mm, "crowded"))
                 continue
         else:
             gap_mm = float(distance[int(y0), int(x0)] * mm_per_px)
 
+        own_ratio = None
+        if ratio is not None:
+            own_ratio = float(np.median(ratio[region.coords[:, 0],
+                                              region.coords[:, 1]]))
         found.append({
+            "green_ratio": None if own_ratio is None else round(own_ratio, 2),
             "row": float(y0), "col": float(x0),
             "diameter_mm": round(float(diameter_mm), 2),
             "roundness": round(float(roundness), 2),
@@ -232,8 +246,10 @@ def find_colonies(mask, confluent, inside, mm_per_px):
             "area_px": int(region.area),
         })
 
+        considered.append((y0, x0, diameter_mm, "kept"))
+
     found.sort(key=lambda c: (-c["clearance_mm"], -c["diameter_mm"]))
-    return found, rejected
+    return found, rejected, considered
 
 
 def analyse(path, expected=None):
@@ -244,12 +260,16 @@ def analyse(path, expected=None):
         x, y, r = plate
         mm_per_px = DISH_MM / (2.0 * r)
         mask, inside, confluent = growth_mask(rgb, plate)
-        colonies, rejected = find_colonies(mask, confluent, inside, mm_per_px)
+        colonies, rejected, considered = find_colonies(
+            mask, confluent, inside, mm_per_px, ratio=green_ratio(rgb))
         results.append({
             "plate": i, "center": [x, y], "radius_px": r,
             "mm_per_px": round(mm_per_px, 4),
             "growth_coverage": round(float(mask.sum() / inside.sum()), 4),
             "colonies": colonies, "rejected": rejected,
+            "considered": [{"row": float(a), "col": float(b),
+                            "diameter_mm": round(float(c), 2), "fate": d}
+                           for a, b, c, d in considered],
         })
     return rgb, results
 
@@ -274,10 +294,37 @@ def annotate(rgb, results, out_path):
     image.save(out_path)
 
 
+FATE_COLOUR = {"kept": (40, 220, 90), "crowded": (255, 150, 0),
+               "shape": (80, 160, 255), "size": (160, 160, 160),
+               "on_streak": (255, 60, 200)}
+
+
+def annotate_debug(rgb, results, out_path):
+    """Every candidate, coloured by what happened to it."""
+    image = Image.fromarray(rgb).convert("RGB")
+    draw = ImageDraw.Draw(image)
+    for plate in results:
+        x, y = plate["center"]
+        r = plate["radius_px"]
+        draw.ellipse([x - r, y - r, x + r, y + r], outline=(255, 170, 0), width=3)
+        for c in plate["considered"]:
+            cx, cy = c["col"], c["row"]
+            colour = FATE_COLOUR.get(c["fate"], (255, 255, 255))
+            ring = 9 if c["fate"] == "kept" else 6
+            draw.ellipse([cx - ring, cy - ring, cx + ring, cy + ring],
+                         outline=colour, width=3 if c["fate"] == "kept" else 2)
+    draw.text((20, 20), "green kept | orange too crowded | blue wrong shape | "
+                        "grey too small or large | pink on streak",
+              fill=(255, 255, 255))
+    image.save(out_path)
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("images", nargs="+")
     p.add_argument("--out", default="annotated")
+    p.add_argument("--debug", action="store_true",
+                   help="draw every candidate and why it was kept or dropped")
     p.add_argument("--plates", type=int, default=None,
                    help="how many dishes are on the sheet")
     a = p.parse_args()
@@ -289,6 +336,8 @@ def main():
         rgb, results = analyse(path, a.plates)
         name = pathlib.Path(path).stem
         annotate(rgb, results, str(out / ("%s_found.png" % name)))
+        if a.debug == True:
+            annotate_debug(rgb, results, str(out / ("%s_debug.png" % name)))
         everything[name] = results
         total = sum(len(r["colonies"]) for r in results)
         print("%s: %d plates, %d pickable colonies" % (name, len(results), total))
