@@ -1,0 +1,388 @@
+[
+ {
+  "sheet": "plate_2",
+  "plate": 1,
+  "colonies": []
+ },
+ {
+  "sheet": "plate_2",
+  "plate": 2,
+  "colonies": [
+   {
+    "box_2d": [
+     569,
+     334,
+     584,
+     348
+    ],
+    "label": "colony"
+   },
+   {
+    "box_2d": [
+     602,
+     314,
+     618,
+     330
+    ],
+    "label": "colony"
+   }
+  ]
+ },
+ {
+  "sheet": "plate_2",
+  "plate": 3,
+  "colonies": [
+   {
+    "box_2d": [
+     214,
+     455,
+     225,
+     464
+    ],
+    "label": "colony"
+   },
+   {
+    "box_2d": [
+     244,
+     447,
+     253,
+     456
+    ],
+    "label": "colony"
+   },
+   {
+    "box_2d": [
+     231,
+     450,
+     239,
+     458
+    ],
+    "label": "colony"
+   },
+   {
+    "box_2d": [
+     382,
+     667,
+     393,
+     676
+    ],
+    "label": "colony"
+   },
+   {
+    "box_2d": [
+     261,
+     437,
+     269,
+     446
+    ],
+    "label": "colony"
+   }
+  ]
+ },
+ {
+  "sheet": "plate_2",
+  "plate": 4,
+  "colonies": []
+ },
+ {
+  "sheet": "plate_2",
+  "plate": 5,
+  "colonies": [
+   {
+    "box_2d": [
+     433,
+     657,
+     445,
+     666
+    ],
+    "label": "colony"
+   },
+   {
+    "box_2d": [
+     385,
+     663,
+     391,
+     670
+    ],
+    "label": "colony"
+   },
+   {
+    "box_2d": [
+     499,
+     651,
+     505,
+     655
+    ],
+    "label": "colony"
+   },
+   {
+    "box_2d": [
+     473,
+     623,
+     477,
+     628
+    ],
+    "label": "colony"
+   },
+   {
+    "box_2d": [
+     451,
+     617,
+     456,
+     622
+    ],
+    "label": "colony"
+   }
+  ]
+ },
+ {
+  "sheet": "plate_2",
+  "plate": 6,
+  "colonies": []
+ },
+ {
+  "sheet": "plate_3",
+  "plate": 1,
+  "colonies": [
+   {
+    "box_2d": [
+     551,
+     810,
+     565,
+     823
+    ],
+    "label": "colony"
+   },
+   {
+    "box_2d": [
+     692,
+     631,
+     705,
+     645
+    ],
+    "label": "colony"
+   },
+   {
+    "box_2d": [
+     645,
+     757,
+     659,
+     770
+    ],
+    "label": "colony"
+   },
+   {
+    "box_2d": [
+     665,
+     485,
+     678,
+     499
+    ],
+    "label": "colony"
+   },
+   {
+    "box_2d": [
+     644,
+     595,
+     657,
+     609
+    ],
+    "label": "colony"
+   }
+  ]
+ },
+ {
+  "sheet": "plate_3",
+  "plate": 2,
+  "colonies": [
+   {
+    "box_2d": [
+     585,
+     259,
+     593,
+     267
+    ],
+    "label": "colony"
+   },
+   {
+    "box_2d": [
+     323,
+     367,
+     331,
+     375
+    ],
+    "label": "colony"
+   },
+   {
+    "box_2d": [
+     315,
+     354,
+     323,
+     361
+    ],
+    "label": "colony"
+   },
+   {
+    "box_2d": [
+     325,
+     379,
+     332,
+     387
+    ],
+    "label": "colony"
+   }
+  ]
+ },
+ {
+  "sheet": "plate_3",
+  "plate": 3,
+  "colonies": [
+   {
+    "box_2d": [
+     648,
+     675,
+     662,
+     686
+    ],
+    "label": "colony"
+   },
+   {
+    "box_2d": [
+     503,
+     426,
+     511,
+     434
+    ],
+    "label": "colony"
+   },
+   {
+    "box_2d": [
+     555,
+     331,
+     564,
+     340
+    ],
+    "label": "colony"
+   },
+   {
+    "box_2d": [
+     564,
+     274,
+     574,
+     282
+    ],
+    "label": "colony"
+   },
+   {
+    "box_2d": [
+     537,
+     349,
+     547,
+     360
+    ],
+    "label": "colony"
+   }
+  ]
+ },
+ {
+  "sheet": "plate_3",
+  "plate": 4,
+  "colonies": [
+   {
+    "box_2d": [
+     305,
+     355,
+     313,
+     364
+    ],
+    "label": "colony"
+   },
+   {
+    "box_2d": [
+     262,
+     299,
+     269,
+     308
+    ],
+    "label": "colony"
+   },
+   {
+    "box_2d": [
+     346,
+     394,
+     354,
+     403
+    ],
+    "label": "colony"
+   },
+   {
+    "box_2d": [
+     280,
+     327,
+     288,
+     336
+    ],
+    "label": "colony"
+   },
+   {
+    "box_2d": [
+     349,
+     308,
+     358,
+     319
+    ],
+    "label": "colony"
+   }
+  ]
+ },
+ {
+  "sheet": "plate_4",
+  "plate": 1,
+  "colonies": []
+ },
+ {
+  "sheet": "plate_4",
+  "plate": 2,
+  "colonies": []
+ },
+ {
+  "sheet": "plate_4",
+  "plate": 3,
+  "colonies": []
+ },
+ {
+  "sheet": "plate_4",
+  "plate": 4,
+  "colonies": []
+ },
+ {
+  "sheet": "plate_4",
+  "plate": 5,
+  "colonies": []
+ },
+ {
+  "sheet": "plate_4",
+  "plate": 6,
+  "colonies": []
+ },
+ {
+  "sheet": "plate_5",
+  "plate": 1,
+  "colonies": []
+ },
+ {
+  "sheet": "plate_5",
+  "plate": 2,
+  "colonies": []
+ },
+ {
+  "sheet": "plate_5",
+  "plate": 3,
+  "colonies": []
+ },
+ {
+  "sheet": "plate_5",
+  "plate": 4,
+  "colonies": []
+ }
+]

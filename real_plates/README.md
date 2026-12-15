@@ -120,24 +120,63 @@ quality. `BLUE_MINUS_GREEN_MAX` is the knob, and it is not validated.
 This is the first thing in this project that the original uncompressed
 photographs would actually settle.
 
-## What the two methods agree about
+## What the two methods agree about, over all 20 dishes
 
-Scoring the reviewer's five picks against the detector gave one clean
-result. The two methods agree on **where** things are to a remarkable
-degree and disagree completely on **what** they are.
+Twenty fresh reviewers, one per dish, each saw only the dish crop and
+the picking criteria, never the detector's output. They returned 31
+picks in all. Scoring those against the detector splits cleanly in two.
 
-Localization: median 0.06 mm from the pick to the nearest blob the
-detector found, worst case 0.11 mm, all five within a millimetre. That
-was the opposite of what was expected, since a general vision model is
-not spatially specialized and the risk was that it would judge well and
-point badly. It pointed extremely well.
+**They are often not even looking at the same object.** 19 of the 31
+picks, 61%, landed where the detector's blob stage produced nothing at
+all. On those the reviewer saw growth the detector never proposed as a
+candidate, so there is no judgement to compare, only a miss on one side
+or an invention on the other.
 
-Agreement on judgement: zero of five. Three landed on blobs the
-detector calls ink and two on blobs it calls too crowded to pick.
+**Where both do see the same object, they place it to a fraction of a
+millimetre.** The other 12 picks each sat within a millimetre of a blob
+the detector found: median 0.17 mm, worst 0.87 mm. A colony is about
+0.6 mm across, so those are the same object, not a near miss.
 
-The axis-order check also paid for itself: the documented box order
-scored -15.3 against -3.7 for the flipped reading, so the convention is
-confirmed by the data rather than assumed.
+**They never agree on whether to pick it: 0 of 31.** All 12 of the
+shared objects are ones the detector threw away. Seven as too crowded,
+three as ink, one on a sector divider, one outside the size window. Not
+one reviewer pick coincides with a colony the detector kept.
+
+The disagreement is not spread evenly. Every one of the 12 shared
+objects is on plate_2 or plate_3, the streak plates. On plate_4 and
+plate_5, the ten sector plates, all twenty reviewers independently
+returned an empty list, saying every green mark traced back to a
+continuous streak and the only round dark features were the handwritten
+sector labels on the lid. The detector reports colonies on those same
+dishes. That is the sector-line and ink problem again, from the other
+side, and it is the strongest evidence here that the remaining
+detections on sector plates are not colonies.
+
+Several reviewers reached for a colour axis unprompted. One measured
+pen and dust at a green minus blue of about -17 to -21 against growth
+at -8 to -14 on the same dish, which is the same separation
+`BLUE_MINUS_GREEN_MAX` is trying to make, found independently.
+
+The axis-order check held: documented box order scored -14.3 against
+-10.9 for the flipped reading. Confirmed by the data, though by a
+narrower margin over 31 picks than over the pilot's five, so it is
+worth re-checking if the pick count grows again.
+
+### A correction
+
+An earlier version of this section reported localization as "median
+0.06 mm, worst 0.11 mm, all five within a millimetre" on the pilot's
+five picks, and called it the solid result of the comparison. That
+figure is wrong. Re-running the same picks file against the detector at
+every commit from `f89e1e1`, where the localization measurement was
+introduced, through `ab10add` and HEAD gives median 3.95 mm and 0 of 5
+within a millimetre, and the pre-fix detector from `4e1387a~1` gives
+the identical number. No version of this code reproduces 0.06 mm, so
+the error was in the reporting, not in a change to the detector.
+
+The corrected claim is narrower and conditional: the two methods
+localize a *shared* object to about 0.17 mm, but 61% of the time there
+is no shared object, and they never agree on what to do with one.
 
 ## How it was checked
 
