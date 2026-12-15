@@ -1,7 +1,77 @@
 {
-  "model": "gemini-4-hydrogen",
+  "model": "claude_blind",
   "thinking_level": "high",
   "match_mm": 1.5,
-  "axis_check": null,
-  "picks": []
+  "axis_check": {
+    "documented_order_darkness": -15.3,
+    "flipped_order_darkness": -3.7,
+    "documented_order_confirmed": true
+  },
+  "picks": [
+    {
+      "sheet": "plate_3",
+      "plate": 4,
+      "rank": 1,
+      "label": "colony",
+      "col_in_crop": 230.8,
+      "row_in_crop": 198.4,
+      "darkness": -11.901234567901241,
+      "darkness_flipped": -15.925925925925924,
+      "distance_mm": 0.06,
+      "detector_fate": "ink",
+      "detector_diameter_mm": 0.63
+    },
+    {
+      "sheet": "plate_3",
+      "plate": 4,
+      "rank": 2,
+      "label": "colony",
+      "col_in_crop": 194.8,
+      "row_in_crop": 170.5,
+      "darkness": -14.320987654320987,
+      "darkness_flipped": 0.3456790123456699,
+      "distance_mm": 0.02,
+      "detector_fate": "crowded",
+      "detector_diameter_mm": 0.67
+    },
+    {
+      "sheet": "plate_3",
+      "plate": 4,
+      "rank": 3,
+      "label": "colony",
+      "col_in_crop": 255.8,
+      "row_in_crop": 224.7,
+      "darkness": -13.679012345679013,
+      "darkness_flipped": 1.0,
+      "distance_mm": 0.11,
+      "detector_fate": "ink",
+      "detector_diameter_mm": 0.65
+    },
+    {
+      "sheet": "plate_3",
+      "plate": 4,
+      "rank": 4,
+      "label": "colony",
+      "col_in_crop": 212.8,
+      "row_in_crop": 182.3,
+      "darkness": -14.543209876543216,
+      "darkness_flipped": 1.419753086419746,
+      "distance_mm": 0.07,
+      "detector_fate": "ink",
+      "detector_diameter_mm": 0.67
+    },
+    {
+      "sheet": "plate_3",
+      "plate": 4,
+      "rank": 5,
+      "label": "colony",
+      "col_in_crop": 201.3,
+      "row_in_crop": 226.9,
+      "darkness": -21.962962962962962,
+      "darkness_flipped": -5.370370370370381,
+      "distance_mm": 0.04,
+      "detector_fate": "crowded",
+      "detector_diameter_mm": 0.92
+    }
+  ]
 }

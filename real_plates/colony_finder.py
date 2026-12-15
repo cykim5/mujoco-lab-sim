@@ -45,7 +45,14 @@ DISH_MM = 90.0        # only a fallback, used when no ruler is found
 RULER_MIN_PEAK = 30.0  # how much the tick comb must stand out to be believed
 
 GREEN_RATIO = 1.8     # confluent growth sits near 3.0, bare agar near 1.2
-COLONY_RATIO = 1.25   # a single colony is far less green than a streak
+COLONY_RATIO = 1.25
+# Blue minus green. Under a blue light box this is what separates growth
+# from ink: cyanobacteria absorb blue, so growth goes neutral or negative
+# here, while black pen keeps the backlight's blue cast and sits near 20.
+# Measured on these plates, confluent growth runs -6 to 9.5 and the marks
+# the detector was keeping ran 16 to 20, which is how the pen marks were
+# caught. The green over red ratio does not see this at all.
+BLUE_MINUS_GREEN_MAX = 12.0   # a single colony is far less green than a streak
 DARKER_THAN_AGAR = 14.0   # luminance below the local background
 MIN_COLONY_MM = 0.4   # smaller than this is dust, speckle or compression noise
 MAX_COLONY_MM = 2.5   # larger than this is a patch or merged growth
@@ -213,6 +220,61 @@ def growth_mask(rgb, plate, inset=0.93):
     return confluent | single, inside, confluent
 
 
+DIVIDER_MM = 0.8      # how far from a divider line still counts as on it
+DIVIDER_DARK = 10.0   # how much darker than agar a line pixel is
+DIVIDER_SHARE = 0.45  # how much of a radius must be dark to call it a line
+
+
+def sector_lines(rgb, plate, background, mm_per_px):
+    """Mask of the marker lines that divide a plate into sectors.
+
+    These are drawn on the lid in black, straight, and they all pass
+    through the middle of the dish. A blind second opinion on one of the
+    sector plates returned no colonies at all and said the round marks
+    were stroke ends, which sent me back to look: the detector was
+    putting rings along these lines, and piling them up at the centre
+    where six of them converge.
+
+    Colour cannot catch this. The lines sit at a green to red ratio of
+    about 1.33, right where real colonies sit, because a thin dark line
+    over green-lit agar still reads green. The geometry is what gives
+    them away, so that is what this uses: a line is an angle at which
+    most of the radius is darker than the agar around it.
+    """
+    x, y, r = plate
+    height, width = background.shape
+    lum = np.asarray(Image.fromarray(rgb).convert("L")).astype(float)
+    dark = lum < background - DIVIDER_DARK
+
+    radii = np.arange(int(0.15 * r), int(0.95 * r))
+    angles = np.deg2rad(np.arange(0, 360, 0.5))
+    share = np.zeros(len(angles))
+    for i, a in enumerate(angles):
+        rows = np.clip((y + radii * np.sin(a)).astype(int), 0, height - 1)
+        cols = np.clip((x + radii * np.cos(a)).astype(int), 0, width - 1)
+        share[i] = dark[rows, cols].mean()
+
+    mask = np.zeros(background.shape, dtype=bool)
+    found = []
+    for i, a in enumerate(angles):
+        if share[i] < DIVIDER_SHARE:
+            continue
+        # keep only the local best, so one line is not counted many times
+        lo = max(0, i - 6)
+        hi = min(len(angles), i + 7)
+        if share[i] < share[lo:hi].max():
+            continue
+        found.append(np.rad2deg(a))
+        rows = np.clip((y + radii * np.sin(a)).astype(int), 0, height - 1)
+        cols = np.clip((x + radii * np.cos(a)).astype(int), 0, width - 1)
+        mask[rows, cols] = True
+
+    if len(found) == 0:
+        return mask, []
+    grow = max(1, int(round(DIVIDER_MM / mm_per_px)))
+    return binary_dilation(mask, disk(grow)), [round(a, 1) for a in found]
+
+
 def streak_zone(mask, mm_per_px):
     """Where the confluent growth is, plus the margin a picker needs.
 
@@ -236,7 +298,8 @@ def streak_zone(mask, mm_per_px):
     return binary_dilation(zone, disk(max(1, int(round(CLEARANCE_MM / mm_per_px)))))
 
 
-def find_colonies(mask, confluent, inside, mm_per_px, ratio=None):
+def find_colonies(mask, confluent, inside, mm_per_px, ratio=None,
+                  dividers=None, blue_minus_green=None):
     """Pickable colonies: small, round, alone, and off the streak.
 
     Being small and round is not enough, because a piece of a streak is
@@ -249,7 +312,8 @@ def find_colonies(mask, confluent, inside, mm_per_px, ratio=None):
     off_streak = streak_zone(confluent, mm_per_px) == False
     labelled = label(mask)
     found = []
-    rejected = {"size": 0, "shape": 0, "crowded": 0, "on_streak": 0}
+    rejected = {"size": 0, "shape": 0, "crowded": 0, "on_streak": 0,
+                "on_divider": 0, "ink": 0}
     # Every candidate and its fate, so the cuts can be looked at rather
     # than trusted. Tuning thresholds without seeing what they discard
     # is how the earlier versions went wrong.
@@ -279,6 +343,11 @@ def find_colonies(mask, confluent, inside, mm_per_px, ratio=None):
             continue
 
         y0, x0 = region.centroid
+        if dividers is not None and dividers[int(round(y0)),
+                                              int(round(x0))] == True:
+            rejected["on_divider"] = rejected["on_divider"] + 1
+            considered.append((y0, x0, diameter_mm, "on_divider"))
+            continue
         if off_streak[int(round(y0)), int(round(x0))] == False:
             rejected["on_streak"] = rejected["on_streak"] + 1
             considered.append((y0, x0, diameter_mm, "on_streak"))
@@ -302,6 +371,13 @@ def find_colonies(mask, confluent, inside, mm_per_px, ratio=None):
         else:
             gap_mm = float(distance[int(y0), int(x0)] * mm_per_px)
 
+        if blue_minus_green is not None:
+            bmg = float(np.median(blue_minus_green[region.coords[:, 0],
+                                                   region.coords[:, 1]]))
+            if bmg > BLUE_MINUS_GREEN_MAX:
+                rejected["ink"] = rejected["ink"] + 1
+                considered.append((y0, x0, diameter_mm, "ink"))
+                continue
         own_ratio = None
         if ratio is not None:
             own_ratio = float(np.median(ratio[region.coords[:, 0],
@@ -337,8 +413,13 @@ def analyse(path, expected=None):
             mm_per_px = DISH_MM / (2.0 * r)
             scale_from = "assumed %.0f mm dish" % DISH_MM
         mask, inside, confluent = growth_mask(rgb, plate)
+        divider_mask, divider_angles = sector_lines(
+            rgb, plate, local_background(rgb, inside), mm_per_px)
         colonies, rejected, considered = find_colonies(
-            mask, confluent, inside, mm_per_px, ratio=green_ratio(rgb))
+            mask, confluent, inside, mm_per_px, ratio=green_ratio(rgb),
+            dividers=divider_mask,
+            blue_minus_green=(rgb[..., 2].astype(float)
+                              - rgb[..., 1].astype(float)))
         results.append({
             "plate": i, "center": [x, y], "radius_px": r,
             "mm_per_px": round(mm_per_px, 4),
@@ -346,6 +427,7 @@ def analyse(path, expected=None):
             "ruler": ruler,
             "dish_mm_measured": (None if ruler_mm_per_px is None
                                  else round(2.0 * r * mm_per_px, 1)),
+            "divider_angles": divider_angles,
             "growth_coverage": round(float(mask.sum() / inside.sum()), 4),
             "colonies": colonies, "rejected": rejected,
             "considered": [{"row": float(a), "col": float(b),
@@ -376,6 +458,7 @@ def annotate(rgb, results, out_path):
 
 
 FATE_COLOUR = {"kept": (40, 220, 90), "crowded": (255, 150, 0),
+               "on_divider": (255, 255, 0), "ink": (180, 0, 255),
                "shape": (80, 160, 255), "size": (160, 160, 160),
                "on_streak": (255, 60, 200)}
 

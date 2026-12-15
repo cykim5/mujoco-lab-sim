@@ -66,6 +66,65 @@ distance for each sheet, so one fixed scale was wrong for all of them
 anyway. The ruler handles both without anyone having to know what the
 dishes are.
 
+## What the blind comparison found, and what it broke
+
+Four Claude instances that had never seen this code, the detector, or
+its output were each given one dish crop and the picking prompt. Three
+of the four returned no colonies at all. The fourth, on a streak plate,
+returned five.
+
+The detector at that point was claiming 290 colonies over 20 dishes.
+Two separate faults came out of the disagreement.
+
+**Sector lines.** On the six-sector patch plates the detector was
+ringing the black marker lines that divide the plate, piling up at the
+centre where six of them converge. This is visible by eye once you look
+and it is visible in the statistics: on streak plates 8 percent of
+detections fall in the inner third of the dish, about the 11 percent
+that area alone predicts, while on sector plates it was 31 percent.
+`sector_lines` now finds those lines by geometry, since a divider is an
+angle at which most of a radius is darker than the agar.
+
+**Ink.** A blind reviewer pointed out that blue minus green separates
+growth from pen under a blue light box, because cyanobacteria absorb
+blue while black ink keeps the backlight's cast. Measured over whole
+blobs, confluent growth ran -6 to 9.5 and the detector's kept colonies
+ran 16 to 20, right where ink sits.
+
+**That second measurement is not as strong as it looks, and the number
+should not be trusted yet.** It compared thick streaks against small
+blobs, and a small blob's pixels are mostly the agar around it, which
+drags blue minus green upward whatever sits in the middle. Applying the
+cut rejects the fifth reviewer's own five picks as well, and the two
+reviewers were not consistent with each other: one called marks at 14
+to 20 ink, the other picked marks at 18 to 22 as colonies.
+
+So the honest state is that the sector line fault is confirmed and
+fixed, the count of 290 is definitely far too high, and the exact
+boundary between faint colony and pen mark is unresolved at this image
+quality. `BLUE_MINUS_GREEN_MAX` is the knob, and it is not validated.
+This is the first thing in this project that the original uncompressed
+photographs would actually settle.
+
+## What the two methods agree about
+
+Scoring the reviewer's five picks against the detector gave one clean
+result. The two methods agree on **where** things are to a remarkable
+degree and disagree completely on **what** they are.
+
+Localization: median 0.06 mm from the pick to the nearest blob the
+detector found, worst case 0.11 mm, all five within a millimetre. That
+was the opposite of what was expected, since a general vision model is
+not spatially specialized and the risk was that it would judge well and
+point badly. It pointed extremely well.
+
+Agreement on judgement: zero of five. Three landed on blobs the
+detector calls ink and two on blobs it calls too crowded to pick.
+
+The axis-order check also paid for itself: the documented box order
+scored -15.3 against -3.7 for the flipped reading, so the convention is
+confirmed by the data rather than assumed.
+
 ## How it was checked
 
 There is no ground truth: the colonies Peter already picked are gone

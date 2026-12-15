@@ -1,0 +1,11 @@
+[
+ {"sheet":"plate_2","plate":1,"colonies":[]},
+ {"sheet":"plate_3","plate":4,"colonies":[
+   {"box_2d":[305,355,313,364],"label":"colony"},
+   {"box_2d":[262,299,269,308],"label":"colony"},
+   {"box_2d":[346,394,354,403],"label":"colony"},
+   {"box_2d":[280,327,288,336],"label":"colony"},
+   {"box_2d":[349,308,358,319],"label":"colony"}]},
+ {"sheet":"plate_4","plate":1,"colonies":[]},
+ {"sheet":"plate_5","plate":2,"colonies":[]}
+]
