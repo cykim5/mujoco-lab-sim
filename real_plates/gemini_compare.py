@@ -216,7 +216,25 @@ def fake_picks(plate_result, x0, y0, n_picks, rng):
     return picks
 
 
-def run(paths, plates_per_sheet, n_picks, use_fake, thinking, out_dir):
+def load_picks(picks_file):
+    """Picks made by some other model, keyed by sheet and dish.
+
+    This exists so the scoring is not tied to one vendor. Anything that
+    can look at a dish crop and return boxes in the documented order can
+    be compared against the detector on equal terms, which matters
+    because the interesting question is whether a vision model agrees
+    with the detector, not whose vision model it is.
+    """
+    raw = json.loads(pathlib.Path(picks_file).read_text())
+    table = {}
+    for entry in raw:
+        table[(entry["sheet"], entry["plate"])] = entry["colonies"]
+    return table
+
+
+def run(paths, plates_per_sheet, n_picks, use_fake, thinking, out_dir,
+        picks_file=None, crops_only=False):
+    supplied = None if picks_file is None else load_picks(picks_file)
     out = pathlib.Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     rng = random.Random(1)
@@ -233,7 +251,17 @@ def run(paths, plates_per_sheet, n_picks, use_fake, thinking, out_dir):
             gray = np.asarray(crop.convert("L")).astype(float)
             w, h = crop.size
 
-            if use_fake == True:
+            crop.save(out / ("%s_plate%d.png" % (name, plate_result["plate"])))
+            if crops_only == True:
+                continue
+
+            if supplied is not None:
+                boxes = supplied.get((name, plate_result["plate"]), [])
+                picks = []
+                for b in boxes:
+                    col, row = box_center(b["box_2d"], w, h)
+                    picks.append((col, row, b.get("label", "")))
+            elif use_fake == True:
                 picks = fake_picks(plate_result, x0, y0, n_picks, rng)
                 boxes = [None] * len(picks)
             else:
@@ -269,9 +297,12 @@ def run(paths, plates_per_sheet, n_picks, use_fake, thinking, out_dir):
                                              else match["diameter_mm"]),
                 })
 
-            crop.save(out / ("%s_plate%d.png" % (name, plate_result["plate"])))
-
-    report = {"model": MODEL if use_fake == False else "fake picker",
+    name_of_picker = MODEL
+    if use_fake == True:
+        name_of_picker = "fake picker"
+    if picks_file is not None:
+        name_of_picker = pathlib.Path(picks_file).stem
+    report = {"model": name_of_picker,
               "thinking_level": thinking,
               "match_mm": MATCH_MM,
               "axis_check": check_axes(records),
@@ -303,6 +334,22 @@ def summarise(report):
               % axis["flipped_order_darkness"])
         print("  documented order confirmed by the data: %s"
               % axis["documented_order_confirmed"])
+    # How close the picks land to anything the detector saw at all.
+    # This is separate from agreement on purpose. A model can have good
+    # judgement about which colony is worth picking and still be bad at
+    # saying where it is, and those two failures need different fixes:
+    # one is a prompt problem, the other makes the output unusable for
+    # driving an arm no matter how good the judgement was.
+    near = [p["distance_mm"] for p in picks if p["distance_mm"] is not None]
+    if len(near) > 0:
+        near = np.array(near)
+        print()
+        print("localization, distance from each pick to the nearest blob "
+              "the detector saw:")
+        print("  median %.2f mm, worst %.2f mm" % (np.median(near), near.max()))
+        print("  within 1 mm: %d of %d" % (int((near <= 1.0).sum()), len(near)))
+        print("  (a colony is about 0.6 mm across, so a pick more than a "
+              "millimetre out is not on the colony it meant)")
     print()
     print("where the model's picks landed:")
     for key in sorted(fates, key=lambda k: -fates[key]):
@@ -329,9 +376,17 @@ def main():
                    choices=["low", "medium", "high", "xhigh"])
     p.add_argument("--fake", action="store_true",
                    help="score a stand-in picker, to test this without a key")
+    p.add_argument("--picks-file",
+                   help="score picks made elsewhere, e.g. by Claude")
+    p.add_argument("--crops-only", action="store_true",
+                   help="just write the dish crops, for blind review")
     p.add_argument("--out", default="gemini")
     a = p.parse_args()
-    report = run(a.images, a.plates, a.picks, a.fake, a.thinking, a.out)
+    report = run(a.images, a.plates, a.picks, a.fake, a.thinking, a.out,
+                 a.picks_file, a.crops_only)
+    if a.crops_only == True:
+        print("wrote dish crops to %s" % a.out)
+        return
     summarise(report)
 
 
