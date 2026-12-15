@@ -99,6 +99,20 @@ cut rejects the fifth reviewer's own five picks as well, and the two
 reviewers were not consistent with each other: one called marks at 14
 to 20 ink, the other picked marks at 18 to 22 as colonies.
 
+How much it matters, measured over all 20 dishes:
+
+| ink cut | colonies kept |
+|---|---|
+| none (sector line fix only) | 243 |
+| blue minus green < 20 | 186 |
+| blue minus green < 12 | 9 |
+
+That is the whole argument in one table. A threshold nobody has
+validated moves the answer by a factor of twenty, so quoting any single
+number from this column as the colony count would be dressing up a
+guess. The sector line fix, which is verified, accounts for the drop
+from 290 to 243 on its own.
+
 So the honest state is that the sector line fault is confirmed and
 fixed, the count of 290 is definitely far too high, and the exact
 boundary between faint colony and pen mark is unresolved at this image
