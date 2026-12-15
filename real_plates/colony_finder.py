@@ -37,7 +37,8 @@ from skimage.transform import hough_circle, hough_circle_peaks, rescale
 
 # A standard petri dish. Everything in millimetres comes from this, so
 # it is the one number worth checking against the ruler in the photo.
-DISH_MM = 90.0
+DISH_MM = 90.0        # only a fallback, used when no ruler is found
+RULER_MIN_PEAK = 30.0  # how much the tick comb must stand out to be believed
 
 GREEN_RATIO = 1.8     # confluent growth sits near 3.0, bare agar near 1.2
 COLONY_RATIO = 1.25   # a single colony is far less green than a streak
@@ -48,6 +49,70 @@ MIN_ROUNDNESS = 0.55  # 1.0 is a perfect circle; streak fragments score low
 CLEARANCE_MM = 1.0    # bare agar needed around a colony to get a loop in
 STREAK_MM2 = 15.0     # growth bigger than this is confluent, not a colony
 CLOSE_MM = 0.7        # bridges the gaps a threshold opens in a solid streak
+
+
+def tick_pitch(signal):
+    """Pixels per millimetre from a line of ruler ticks.
+
+    The ticks are a comb, so the whole comb is fitted at once rather
+    than trusting the gap between any two of them. Returns the pitch and
+    how far the peak stands above the rest of the spectrum, which is
+    what separates a real ruler from anything else that repeats.
+    """
+    signal = signal - signal.mean()
+    n = len(signal)
+    freq = np.fft.rfftfreq(n)
+    power = np.abs(np.fft.rfft(signal * np.hanning(n))) ** 2
+    window = (freq > 1 / 12.0) & (freq < 1 / 3.5)
+    if window.sum() < 3:
+        return None, 0.0
+    peak = np.argmax(power[window])
+    i = int(np.where(freq == freq[window][peak])[0][0])
+    if i < 1 or i + 1 >= len(power):
+        return None, 0.0
+    a, b, c = power[i - 1], power[i], power[i + 1]
+    shift = 0.5 * (a - c) / (a - 2 * b + c)
+    pitch = 1.0 / (freq[i] + shift * (freq[1] - freq[0]))
+    return pitch, power[window][peak] / power[window].mean()
+
+
+def ruler_scale(rgb):
+    """Millimetres per pixel, read off the ruler in the photograph.
+
+    Every one of these pictures has a ruler laid beside the plates, so
+    the scale can be measured instead of assumed. That matters: the
+    alternative is to assume a dish diameter, and a 90 mm dish and a
+    100 mm dish differ by eleven percent, which lands straight in every
+    size this program reports.
+
+    Both edges are searched, and whichever agrees is averaged, because
+    the horizontal and vertical scales differ by a few percent from the
+    camera being off to one side.
+    """
+    gray = np.asarray(Image.fromarray(rgb).convert("L")).astype(float)
+    h, w = gray.shape
+    found = []
+    for x in range(0, min(300, w // 4), 8):
+        pitch, strength = tick_pitch(-(gray[int(h * 0.1):int(h * 0.9),
+                                            x:x + 20].mean(axis=1)))
+        if pitch is not None and 3.5 < pitch < 12.0:
+            found.append((strength, pitch, "left"))
+    for y in range(h - 1, max(h - 300, 0), -8):
+        pitch, strength = tick_pitch(-(gray[y - 20:y,
+                                            int(w * 0.1):int(w * 0.9)].mean(axis=0)))
+        if pitch is not None and 3.5 < pitch < 12.0:
+            found.append((strength, pitch, "bottom"))
+    best = {}
+    for strength, pitch, edge in found:
+        if edge not in best or strength > best[edge][0]:
+            best[edge] = (strength, pitch)
+    good = [v for v in best.values() if v[0] >= RULER_MIN_PEAK]
+    if len(good) == 0:
+        return None, None
+    pitch = float(np.mean([v[1] for v in good]))
+    return 1.0 / pitch, {"px_per_mm": round(pitch, 3),
+                         "edges": len(good),
+                         "peak_strength": round(max(v[0] for v in good), 1)}
 
 
 def green_ratio(rgb):
@@ -255,16 +320,28 @@ def find_colonies(mask, confluent, inside, mm_per_px, ratio=None):
 def analyse(path, expected=None):
     rgb = np.asarray(Image.open(path).convert("RGB"))
     plates = find_plates(rgb, expected)
+    ruler_mm_per_px, ruler = ruler_scale(rgb)
     results = []
     for i, plate in enumerate(plates, start=1):
         x, y, r = plate
-        mm_per_px = DISH_MM / (2.0 * r)
+        if ruler_mm_per_px is not None:
+            mm_per_px = ruler_mm_per_px
+            scale_from = "ruler"
+        else:
+            # No ruler in this picture, so fall back to assuming the dish
+            # diameter. Every size then rests on that assumption.
+            mm_per_px = DISH_MM / (2.0 * r)
+            scale_from = "assumed %.0f mm dish" % DISH_MM
         mask, inside, confluent = growth_mask(rgb, plate)
         colonies, rejected, considered = find_colonies(
             mask, confluent, inside, mm_per_px, ratio=green_ratio(rgb))
         results.append({
             "plate": i, "center": [x, y], "radius_px": r,
             "mm_per_px": round(mm_per_px, 4),
+            "scale_from": scale_from,
+            "ruler": ruler,
+            "dish_mm_measured": (None if ruler_mm_per_px is None
+                                 else round(2.0 * r * mm_per_px, 1)),
             "growth_coverage": round(float(mask.sum() / inside.sum()), 4),
             "colonies": colonies, "rejected": rejected,
             "considered": [{"row": float(a), "col": float(b),

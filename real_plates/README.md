@@ -38,6 +38,22 @@ A colony counts as pickable when it is 0.4 to 2.5 mm across, round, and
 has 1 mm of bare agar around it. The clearance is the part that matters
 for a picker: a colony touching a streak has nowhere for the loop to go.
 
+## Scale
+
+Every photograph has a ruler laid beside the plates, so millimetres are
+measured rather than assumed. The program fits the whole tick comb at
+once on both the left and bottom edges and averages whichever edges
+read cleanly, which lands between 6.0 and 6.7 px/mm depending on how
+far away the camera was.
+
+This replaced an earlier assumption that the dishes were 90 mm. That
+assumption was worth removing: standard bacteriology dishes are 90 mm
+and cell culture dishes are 100 mm, an eleven percent difference that
+would have gone straight into every size reported here. Measured
+against their own rulers the dishes come out between 88 and 103 mm, a
+spread too wide to call it either way, which is exactly why the ruler
+is the thing to trust.
+
 ## How it was checked
 
 There is no ground truth: the colonies Peter already picked are gone
