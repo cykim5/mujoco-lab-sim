@@ -33,9 +33,11 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage
 from skimage.feature import canny
+from skimage.draw import line
 from skimage.measure import label, regionprops
 from skimage.morphology import binary_closing, binary_dilation, disk
-from skimage.transform import hough_circle, hough_circle_peaks, rescale
+from skimage.transform import (hough_circle, hough_circle_peaks,
+                               probabilistic_hough_line, rescale)
 
 # A standard petri dish. Everything in millimetres comes from this, so
 # it is the one number worth checking against the ruler in the photo.
@@ -54,10 +56,16 @@ COLONY_RATIO = 1.25
 # caught. The green over red ratio does not see this at all.
 BLUE_MINUS_GREEN_MAX = 12.0   # a single colony is far less green than a streak
 DARKER_THAN_AGAR = 14.0   # luminance below the local background
-MIN_COLONY_MM = 0.4   # smaller than this is dust, speckle or compression noise
+MIN_COLONY_MM = 0.4   # smaller than this is dust or speckle
 MAX_COLONY_MM = 2.5   # larger than this is a patch or merged growth
 MIN_ROUNDNESS = 0.55  # 1.0 is a perfect circle; streak fragments score low
 CLEARANCE_MM = 1.0    # bare agar needed around a colony to get a loop in
+# Smallest blob whose perimeter, and so whose roundness, can be
+# believed. Measured, not guessed: below about a dozen pixels the
+# perimeter estimate breaks down and roundness comes out above 1,
+# which is impossible for any real shape.
+MIN_SHAPE_PX = 12
+
 STREAK_MM2 = 15.0     # growth bigger than this is confluent, not a colony
 CLOSE_MM = 0.7        # bridges the gaps a threshold opens in a solid streak
 
@@ -222,57 +230,57 @@ def growth_mask(rgb, plate, inset=0.93):
 
 DIVIDER_MM = 0.8      # how far from a divider line still counts as on it
 DIVIDER_DARK = 10.0   # how much darker than agar a line pixel is
-DIVIDER_SHARE = 0.45  # how much of a radius must be dark to call it a line
+DIVIDER_LENGTH = 0.60  # a divider runs at least this much of the dish across
 
 
-def sector_lines(rgb, plate, background, mm_per_px):
+def sector_lines(rgb, plate, background, inside, confluent, mm_per_px):
     """Mask of the marker lines that divide a plate into sectors.
 
-    These are drawn on the lid in black, straight, and they all pass
-    through the middle of the dish. A blind second opinion on one of the
-    sector plates returned no colonies at all and said the round marks
-    were stroke ends, which sent me back to look: the detector was
-    putting rings along these lines, and piling them up at the centre
-    where six of them converge.
+    These are drawn on the lid in black and run across the dish. Colour
+    cannot catch them: a thin dark line over green-lit agar still reads
+    green, at a green to red ratio around 1.3 to 2.5, overlapping real
+    colonies. Measuring it on all 20 dishes killed that idea.
 
-    Colour cannot catch this. The lines sit at a green to red ratio of
-    about 1.33, right where real colonies sit, because a thin dark line
-    over green-lit agar still reads green. The geometry is what gives
-    them away, so that is what this uses: a line is an angle at which
-    most of the radius is darker than the agar around it.
+    The first version of this asked, for every angle out of the dish
+    centre, whether that ray was mostly dark. It failed in both
+    directions at once. A line drawn slightly off centre follows no
+    single ray, so real dividers were missed, and a long streak lying
+    near a radius read as a line, so false ones were found: 9 to 23
+    angles on dishes with six dividers, and up to 17 on streak plates
+    with none. Five of the seven colonies the detector still reported on
+    sector plates were sitting on divider lines it had missed.
+
+    So the lines are found as lines. A Hough line detector does not care
+    where the centre is or whether the line passes through it. Growth is
+    dark too, but it is thick and curved, so the confluent mask is taken
+    out first and only segments spanning most of the dish are kept. On
+    these 20 dishes that gives 6 to 10 segments on every sector plate
+    and none at all on 9 of the 10 streak plates.
     """
     x, y, r = plate
-    height, width = background.shape
     lum = np.asarray(Image.fromarray(rgb).convert("L")).astype(float)
-    dark = lum < background - DIVIDER_DARK
+    dark = (lum < background - DIVIDER_DARK) & inside & (confluent == False)
 
-    radii = np.arange(int(0.15 * r), int(0.95 * r))
-    angles = np.deg2rad(np.arange(0, 360, 0.5))
-    share = np.zeros(len(angles))
-    for i, a in enumerate(angles):
-        rows = np.clip((y + radii * np.sin(a)).astype(int), 0, height - 1)
-        cols = np.clip((x + radii * np.cos(a)).astype(int), 0, width - 1)
-        share[i] = dark[rows, cols].mean()
+    # The Hough line transform samples at random, so without a fixed
+    # seed the same photograph gives a slightly different set of lines
+    # each run, and therefore a different colony count. Pin it.
+    segments = probabilistic_hough_line(
+        dark, threshold=10, line_length=int(DIVIDER_LENGTH * 2 * r),
+        line_gap=6, rng=np.random.default_rng(0))
 
     mask = np.zeros(background.shape, dtype=bool)
-    found = []
-    for i, a in enumerate(angles):
-        if share[i] < DIVIDER_SHARE:
-            continue
-        # keep only the local best, so one line is not counted many times
-        lo = max(0, i - 6)
-        hi = min(len(angles), i + 7)
-        if share[i] < share[lo:hi].max():
-            continue
-        found.append(np.rad2deg(a))
-        rows = np.clip((y + radii * np.sin(a)).astype(int), 0, height - 1)
-        cols = np.clip((x + radii * np.cos(a)).astype(int), 0, width - 1)
-        mask[rows, cols] = True
+    angles = []
+    for (c0, r0), (c1, r1) in segments:
+        rows, cols = line(int(r0), int(c0), int(r1), int(c1))
+        keep = ((rows >= 0) & (rows < mask.shape[0])
+                & (cols >= 0) & (cols < mask.shape[1]))
+        mask[rows[keep], cols[keep]] = True
+        angles.append(round(float(np.rad2deg(np.arctan2(r1 - r0, c1 - c0)) % 180), 1))
 
-    if len(found) == 0:
+    if len(segments) == 0:
         return mask, []
     grow = max(1, int(round(DIVIDER_MM / mm_per_px)))
-    return binary_dilation(mask, disk(grow)), [round(a, 1) for a in found]
+    return binary_dilation(mask, disk(grow)), sorted(angles)
 
 
 def streak_zone(mask, mm_per_px):
@@ -313,16 +321,12 @@ def find_colonies(mask, confluent, inside, mm_per_px, ratio=None,
     labelled = label(mask)
     found = []
     rejected = {"size": 0, "shape": 0, "crowded": 0, "on_streak": 0,
-                "on_divider": 0, "ink": 0}
+                "on_divider": 0, "ink": 0, "too_small_to_judge": 0}
     # Every candidate and its fate, so the cuts can be looked at rather
     # than trusted. Tuning thresholds without seeing what they discard
     # is how the earlier versions went wrong.
     considered = []
     clearance_px = CLEARANCE_MM / mm_per_px
-
-    # Distance from every pixel to the nearest growth, used to ask
-    # whether a colony stands alone.
-    distance = ndimage.distance_transform_edt(mask == False)
 
     for region in regionprops(labelled):
         area_mm2 = region.area * mm_per_px ** 2
@@ -335,6 +339,20 @@ def find_colonies(mask, confluent, inside, mm_per_px, ratio=None,
         # Roundness from the perimeter. A streak fragment of the same
         # area has a far longer edge.
         if region.perimeter == 0:
+            continue
+        # Below a certain size the perimeter estimate stops meaning
+        # anything and roundness climbs above 1, which is geometrically
+        # impossible: a 2 by 2 blob scores above 6. So the shape test
+        # cannot be applied to the smallest blobs, and anything it
+        # cannot judge is not reported as a colony.
+        #
+        # This is a size floor rather than a shape test, so it is named
+        # separately instead of being counted as a shape rejection.
+        # Calling it a shape rejection hid what was actually happening.
+        if region.area < MIN_SHAPE_PX:
+            rejected["too_small_to_judge"] = (
+                rejected["too_small_to_judge"] + 1)
+            considered.append((y_c, x_c, diameter_mm, "too_small_to_judge"))
             continue
         roundness = 4.0 * np.pi * region.area / (region.perimeter ** 2)
         if roundness < MIN_ROUNDNESS:
@@ -369,7 +387,14 @@ def find_colonies(mask, confluent, inside, mm_per_px, ratio=None,
                 considered.append((y0, x0, diameter_mm, "crowded"))
                 continue
         else:
-            gap_mm = float(distance[int(y0), int(x0)] * mm_per_px)
+            # Nothing else is inside the search window, so the gap is at
+            # least the window's reach. The distance transform cannot be
+            # read at the centroid here: it measures distance to the
+            # nearest growth pixel, and the centroid sits inside the
+            # colony's own pixels, so it always returns zero. That made
+            # the most isolated colonies report a clearance of 0.00 and
+            # sort last under a "best first" key that ranks on clearance.
+            gap_mm = float((rr - np.sqrt(region.area / np.pi)) * mm_per_px)
 
         if blue_minus_green is not None:
             bmg = float(np.median(blue_minus_green[region.coords[:, 0],
@@ -414,7 +439,8 @@ def analyse(path, expected=None):
             scale_from = "assumed %.0f mm dish" % DISH_MM
         mask, inside, confluent = growth_mask(rgb, plate)
         divider_mask, divider_angles = sector_lines(
-            rgb, plate, local_background(rgb, inside), mm_per_px)
+            rgb, plate, local_background(rgb, inside), inside, confluent,
+            mm_per_px)
         colonies, rejected, considered = find_colonies(
             mask, confluent, inside, mm_per_px, ratio=green_ratio(rgb),
             dividers=divider_mask,
@@ -460,7 +486,8 @@ def annotate(rgb, results, out_path):
 FATE_COLOUR = {"kept": (40, 220, 90), "crowded": (255, 150, 0),
                "on_divider": (255, 255, 0), "ink": (180, 0, 255),
                "shape": (80, 160, 255), "size": (160, 160, 160),
-               "on_streak": (255, 60, 200)}
+               "on_streak": (255, 60, 200),
+               "too_small_to_judge": (120, 120, 60)}
 
 
 def annotate_debug(rgb, results, out_path):

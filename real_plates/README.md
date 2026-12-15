@@ -115,10 +115,9 @@ from 290 to 243 on its own.
 
 So the honest state is that the sector line fault is confirmed and
 fixed, the count of 290 is definitely far too high, and the exact
-boundary between faint colony and pen mark is unresolved at this image
-quality. `BLUE_MINUS_GREEN_MAX` is the knob, and it is not validated.
-This is the first thing in this project that the original uncompressed
-photographs would actually settle.
+boundary between faint colony and pen mark is still unresolved.
+`BLUE_MINUS_GREEN_MAX` is the knob, and it is not validated. Separating
+a faint colony from a pen mark is the next thing worth solving.
 
 ## What the two methods agree about, over all 20 dishes
 
@@ -194,6 +193,53 @@ about the dishes the reviewers actually saw.
 writes, and refuses to score picks against a different count rather
 than quietly comparing the wrong dishes.
 
+## Acting on it: finding the dividers as lines
+
+The reviewers said the sector plates hold no pickable colonies at all.
+The detector disagreed, so the seven it still reported on those plates
+were cropped and looked at one by one. Five were sitting on black
+sector-divider lines, one of them at the point where six lines meet.
+Two were fragments of broken streaks.
+
+That is the opposite of what the divider code was supposed to do, and
+it was over-firing at the same time: 9 to 23 angles on dishes with six
+dividers, and up to 17 on streak plates with none at all.
+
+Both failures had one cause. The old test asked, for each angle out of
+the estimated dish centre, whether that ray was mostly dark. A line
+drawn slightly off centre follows no single ray, so real dividers were
+missed, and a long streak lying near a radius read as a line, so false
+ones were invented.
+
+Finding the lines as lines fixes both at once. A Hough line detector
+does not care where the centre is. Taking the confluent growth out
+first and keeping only segments spanning at least 60% of the dish:
+
+| | old radial scan | line detection |
+|---|---|---|
+| sector plates (6 dividers each) | 9 to 23 angles | 6 to 10 segments |
+| streak plates (no dividers) | up to 17 angles | 0 on 9 of 10 dishes |
+| colonies reported on sector plates | 7 | 2 |
+
+plate_5 now reports nothing at all across its four dishes. The two that
+remain, on plate_4, are the broken-streak fragments, at 1.73 mm and
+2.24 mm with roundness 0.63 and 0.65 against a threshold of 0.55. They
+could be removed by tightening that threshold, but that would be
+fitting the detector to the reviewers' answer rather than to anything
+measured, so they are left in and named here instead.
+
+Two smaller fixes came out of the same pass:
+
+The Hough transform samples at random, so the first version gave a
+different colony count on each run of the same photograph. It is now
+seeded.
+
+Clearance was being read from a distance transform at the colony's own
+centroid, which sits inside the colony's own pixels, so it always
+returned zero. The effect was that the most isolated colonies, the ones
+with no neighbour at all, reported a clearance of 0.00 and were sorted
+last by a "best first" key that ranks on clearance. Exactly backwards.
+
 ## How it was checked
 
 There is no ground truth: the colonies Peter already picked are gone
@@ -222,7 +268,6 @@ grey outside the size window, pink on a streak.
   colonies were missed, and some faint ones are.
 - A colony near a neighbour is rejected as crowded even when a person
   would still pick it. That cut is a choice, not a fact.
-- The images are compressed copies from Slack, not the originals.
 - Dust and bubbles are not distinguished from small colonies.
 
 
