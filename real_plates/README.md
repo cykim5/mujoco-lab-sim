@@ -46,13 +46,25 @@ once on both the left and bottom edges and averages whichever edges
 read cleanly, which lands between 6.0 and 6.7 px/mm depending on how
 far away the camera was.
 
-This replaced an earlier assumption that the dishes were 90 mm. That
-assumption was worth removing: standard bacteriology dishes are 90 mm
-and cell culture dishes are 100 mm, an eleven percent difference that
-would have gone straight into every size reported here. Measured
-against their own rulers the dishes come out between 88 and 103 mm, a
-spread too wide to call it either way, which is exactly why the ruler
-is the thing to trust.
+This replaced an earlier assumption that the dishes were 90 mm. The
+assumption was right. A 90 mm dish and an American "100 x 15 mm" dish
+are largely the same object under two regional names, and the usable
+interior of both is about 90 mm, so there was never an eleven percent
+fork to worry about. These are 90 mm plates.
+
+Reading the radial profile outward from a plate confirms it. The agar
+runs bright out to about 81 mm, the rim sits dark between 89 and 95 mm,
+and past 97 mm the brightness jumps as you leave the dish for the
+backing sheet. The circle detector locks onto the outer rim of the lid
+at 93 mm, which is what a 90 mm dish's lid measures across.
+
+The ruler is still worth using, just for a smaller reason than first
+claimed. The assumed-dish scale was off by about 3.5 percent, not
+eleven, because it was comparing a detected outer rim against a nominal
+interior diameter. More usefully, the camera sat at a different
+distance for each sheet, so one fixed scale was wrong for all of them
+anyway. The ruler handles both without anyone having to know what the
+dishes are.
 
 ## How it was checked
 
