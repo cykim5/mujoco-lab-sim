@@ -27,6 +27,8 @@ import argparse
 import json
 import pathlib
 
+import warnings
+
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage
@@ -37,6 +39,8 @@ from skimage.transform import hough_circle, hough_circle_peaks, rescale
 
 # A standard petri dish. Everything in millimetres comes from this, so
 # it is the one number worth checking against the ruler in the photo.
+warnings.filterwarnings('ignore', category=FutureWarning)
+
 DISH_MM = 90.0        # only a fallback, used when no ruler is found
 RULER_MIN_PEAK = 30.0  # how much the tick comb must stand out to be believed
 

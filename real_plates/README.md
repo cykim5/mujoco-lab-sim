@@ -96,3 +96,34 @@ grey outside the size window, pink on a streak.
   would still pick it. That cut is a choice, not a fact.
 - The images are compressed copies from Slack, not the originals.
 - Dust and bubbles are not distinguished from small colonies.
+
+
+## Comparing against a vision model
+
+`gemini_compare.py` puts `gemini-4-hydrogen` and the detector in front
+of the same dish and records where they disagree. Each dish is cropped
+out of the sheet, sent to the model, and the model's choices are mapped
+back into sheet coordinates so the two can be compared colony by
+colony.
+
+Every model pick lands in one of three places, and the third is the
+interesting one:
+
+- on a colony the detector also kept, which is agreement
+- on a blob the detector rejected, and the detector says why it did
+- on nothing the detector saw at all, which is a miss worth looking at
+
+Two deliberate choices. The model is asked for bounding boxes rather
+than points, because the Hydrogen documentation states the box order
+([ymin, xmin, ymax, xmax] over 0 to 1000) but documents the point order
+only for a different model. And the axis order is checked rather than
+trusted: colonies are darker than agar, so reading the boxes correctly
+should put them on dark pixels and reading them flipped should not.
+`axis_check` in the output reports both so a silent mirroring shows up
+instead of quietly halving the agreement rate.
+
+Run `--fake` to exercise the scoring with a stand-in picker and no API
+key. The real run needs `GEMINI_API_KEY` set.
+
+This measures agreement between two methods, not accuracy. There is no
+ground truth to be accurate against.
