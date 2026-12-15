@@ -124,59 +124,75 @@ photographs would actually settle.
 
 Twenty fresh reviewers, one per dish, each saw only the dish crop and
 the picking criteria, never the detector's output. They returned 31
-picks in all. Scoring those against the detector splits cleanly in two.
+picks in all.
 
-**They are often not even looking at the same object.** 19 of the 31
-picks, 61%, landed where the detector's blob stage produced nothing at
-all. On those the reviewer saw growth the detector never proposed as a
-candidate, so there is no judgement to compare, only a miss on one side
-or an invention on the other.
+**They point at the same objects, to well under a colony's width.**
+28 of the 31 picks sit within a millimetre of a blob the detector
+found: median 0.12 mm, worst case 4.40 mm, and only 3 picks landed
+where the detector's blob stage produced nothing at all. A colony is
+about 0.6 mm across, so these are the same objects, not near misses.
+This was the opposite of what was expected, since a general vision
+model is not spatially specialized and the risk was that it would judge
+well and point badly.
 
-**Where both do see the same object, they place it to a fraction of a
-millimetre.** The other 12 picks each sat within a millimetre of a blob
-the detector found: median 0.17 mm, worst 0.87 mm. A colony is about
-0.6 mm across, so those are the same object, not a near miss.
+**They almost never agree on whether to pick: 1 of 31.** Where the
+picks land:
 
-**They never agree on whether to pick it: 0 of 31.** All 12 of the
-shared objects are ones the detector threw away. Seven as too crowded,
-three as ink, one on a sector divider, one outside the size window. Not
-one reviewer pick coincides with a colony the detector kept.
+| what the detector thought | picks |
+|---|---|
+| too close to a neighbour | 11 |
+| ink | 11 |
+| outside the size window | 4 |
+| no blob there at all | 3 |
+| on a sector divider | 1 |
+| **both agree this is pickable** | **1** |
 
-The disagreement is not spread evenly. Every one of the 12 shared
-objects is on plate_2 or plate_3, the streak plates. On plate_4 and
-plate_5, the ten sector plates, all twenty reviewers independently
-returned an empty list, saying every green mark traced back to a
-continuous streak and the only round dark features were the handwritten
-sector labels on the lid. The detector reports colonies on those same
-dishes. That is the sector-line and ink problem again, from the other
-side, and it is the strongest evidence here that the remaining
-detections on sector plates are not colonies.
+Eleven picks falling on blobs the detector calls ink is the clearest
+signal in the table, and it points straight at `BLUE_MINUS_GREEN_MAX`.
+Either the cut is throwing away real colonies, or the reviewers are
+picking pen marks. That one threshold decides a third of the
+disagreement.
+
+**Every sector plate came back empty.** On plate_4 and plate_5, the ten
+sector plates, all twenty reviewers independently returned an empty
+list, saying every green mark traced back to a continuous streak and
+the only round dark features were the handwritten sector labels on the
+lid. The detector reports colonies on those same dishes. All 31 picks
+come from plate_2 and plate_3, the streak plates. That is the strongest
+evidence here that what the detector still finds on sector plates is
+not growth.
 
 Several reviewers reached for a colour axis unprompted. One measured
 pen and dust at a green minus blue of about -17 to -21 against growth
 at -8 to -14 on the same dish, which is the same separation
 `BLUE_MINUS_GREEN_MAX` is trying to make, found independently.
 
-The axis-order check held: documented box order scored -14.3 against
--10.9 for the flipped reading. Confirmed by the data, though by a
-narrower margin over 31 picks than over the pilot's five, so it is
-worth re-checking if the pick count grows again.
+The axis-order check held: documented box order scored -15.4 against
+-10.2 for the flipped reading, so the convention is confirmed by the
+data rather than assumed. The margin is narrower over 31 picks than
+over the pilot's five (-15.3 against -3.7), so it is worth re-checking
+if the pick count grows again.
 
-### A correction
+### The dish-numbering trap
 
-An earlier version of this section reported localization as "median
-0.06 mm, worst 0.11 mm, all five within a millimetre" on the pilot's
-five picks, and called it the solid result of the comparison. That
-figure is wrong. Re-running the same picks file against the detector at
-every commit from `f89e1e1`, where the localization measurement was
-introduced, through `ab10add` and HEAD gives median 3.95 mm and 0 of 5
-within a millimetre, and the pre-fix detector from `4e1387a~1` gives
-the identical number. No version of this code reproduces 0.06 mm, so
-the error was in the reporting, not in a change to the detector.
+Scoring these picks gave a completely different and much worse answer
+once, and the cause is worth recording because it fails silently.
 
-The corrected claim is narrower and conditional: the two methods
-localize a *shared* object to about 0.17 mm, but 61% of the time there
-is no shared object, and they never agree on what to do with one.
+The sheets do not all hold the same number of dishes: plate_2 and
+plate_4 have six, plate_3 and plate_5 have four. Run with no dish count
+at all, `find_plates` fills the gaps between the real dishes with large
+false circles, so it reports nine, six, nine and eight. The first two
+dishes still line up, and every dish from the third onwards does not.
+
+Picks are keyed by dish number. So a wrong count does not raise
+anything. It scores each pick against a different dish and returns a
+plausible-looking result: median 3.57 mm instead of 0.12 mm, and zero
+agreement instead of one. Both answers look like findings. Only one is
+about the dishes the reviewers actually saw.
+
+`gemini_compare.py` now records the dish count next to the crops it
+writes, and refuses to score picks against a different count rather
+than quietly comparing the wrong dishes.
 
 ## How it was checked
 

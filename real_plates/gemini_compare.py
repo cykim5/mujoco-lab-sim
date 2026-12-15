@@ -232,17 +232,57 @@ def load_picks(picks_file):
     return table
 
 
-def run(paths, plates_per_sheet, n_picks, use_fake, thinking, out_dir,
+def dish_counts(spec, paths):
+    """How many dishes to look for on each sheet.
+
+    This matters more than it looks. These sheets do not all hold the
+    same number of dishes, and with no count at all find_plates adds
+    large false circles in the gaps between the real ones, which shifts
+    every dish number from the third onwards. Picks are keyed by dish
+    number, so a wrong count here does not fail loudly: it silently
+    scores each pick against a different dish, and the answer looks
+    plausible. It cost a whole wrong result once, so the count is now
+    explicit, recorded with the crops, and checked before scoring.
+    """
+    counts = {}
+    if spec is None:
+        return counts
+    if "=" in spec:
+        for part in spec.split(","):
+            sheet, n = part.split("=")
+            counts[sheet.strip()] = int(n)
+    else:
+        for path in paths:
+            counts[pathlib.Path(path).stem] = int(spec)
+    return counts
+
+
+def run(paths, plates_spec, n_picks, use_fake, thinking, out_dir,
         picks_file=None, crops_only=False):
     supplied = None if picks_file is None else load_picks(picks_file)
     out = pathlib.Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
+    counts = dish_counts(plates_spec, paths)
+    recorded = out / "dish_counts.json"
+
+    # Scoring has to use the counts the crops were made with, or the dish
+    # numbering drifts and every pick is compared to the wrong dish.
+    if picks_file is not None and recorded.exists() == True:
+        was = json.loads(recorded.read_text())
+        for path in paths:
+            sheet = pathlib.Path(path).stem
+            if sheet in was and counts.get(sheet) != was[sheet]:
+                raise SystemExit(
+                    "%s was cropped at %d dishes but is being scored at %s. "
+                    "Pass --plates %s=%d so the dish numbers line up."
+                    % (sheet, was[sheet], counts.get(sheet), sheet, was[sheet]))
+
     rng = random.Random(1)
     records = []
 
     for path in paths:
         name = pathlib.Path(path).stem
-        rgb, results = cf.analyse(path, plates_per_sheet)
+        rgb, results = cf.analyse(path, counts.get(name))
         for plate_result in results:
             mm_per_px = plate_result["mm_per_px"]
             plate = (plate_result["center"][0], plate_result["center"][1],
@@ -253,6 +293,10 @@ def run(paths, plates_per_sheet, n_picks, use_fake, thinking, out_dir,
 
             crop.save(out / ("%s_plate%d.png" % (name, plate_result["plate"])))
             if crops_only == True:
+                was = ({} if recorded.exists() == False
+                       else json.loads(recorded.read_text()))
+                was[name] = len(results)
+                recorded.write_text(json.dumps(was, indent=1))
                 continue
 
             if supplied is not None:
@@ -368,8 +412,9 @@ def summarise(report):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("images", nargs="+")
-    p.add_argument("--plates", type=int, default=None,
-                   help="how many dishes are on each sheet")
+    p.add_argument("--plates", default=None,
+                   help="dishes per sheet: one number for all of them, "
+                        "or per sheet as plate_2=6,plate_3=4")
     p.add_argument("--picks", type=int, default=5,
                    help="how many colonies to ask the model for")
     p.add_argument("--thinking", default="high",
